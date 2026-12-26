@@ -23,7 +23,7 @@ public final class PowerGroundNets {
               + "|[ADP]VSS[0-9_\\-a-z]*"
               + "|0V[0-9_\\-a-z]*|V-?0"
               + "|EARTH(?:[0-9_\\-].*)?"
-              + "|(?:V-)?PE(?:[0-9_\\-].*)?|PROTECTIVE_EARTH(?:[0-9_\\-].*)?"
+              + "|(?:V-)?PE|PROTECTIVE_EARTH(?:[0-9_\\-].*)?"
               + "|CHASSIS(?:[0-9_\\-].*)?"
               + "|V-GND"
               + ")$");
@@ -48,7 +48,7 @@ public final class PowerGroundNets {
               + "|[+-]?[ADPV]?VDD[0-9_\\-a-z]*"
               + "|[+-]?(?:VIN|VOUT)[0-9_\\-a-z]*"
               + "|[+-]?(?:CORE|POWER|PWR)[0-9_\\-a-z]*"
-              + "|HT|VD|VS"
+              + "|HT"
               + ")$");
 
   private PowerGroundNets() {}

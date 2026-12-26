@@ -28,7 +28,7 @@
     "is_html": true,
     "java_class": "app.freerouting.gui.windows.board.WindowUserSettings",
     "max_length_hint": null,
-    "needs_retranslation": false,
+    "needs_retranslation": true,
     "placeholders": [],
     "related_keys": [
       "allow_contact"

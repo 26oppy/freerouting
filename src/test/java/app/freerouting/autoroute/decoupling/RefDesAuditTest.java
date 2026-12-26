@@ -64,10 +64,10 @@ class RefDesAuditTest {
     assertEquals(AuditResult.NOT_RUN, s5.audit);
     assertEquals(AuditResult.CONFLICT, s6.audit);
     assertEquals(AuditResult.CONFLICT, s7.audit);
-    // Non-capacitor refdes is hard rejected
-    assertEquals(Verdict.REJECTED, s2.verdict);
-    assertEquals(Verdict.REJECTED, s6.verdict);
-    assertEquals(Verdict.REJECTED, s7.verdict);
+    // Default config has auditDemotesToReview = true
+    assertEquals(Verdict.REVIEW, s2.verdict);
+    assertEquals(Verdict.REVIEW, s6.verdict);
+    assertEquals(Verdict.REVIEW, s7.verdict);
 
     // Test with auditDemotesToReview = false
     IdentifierConfig noDemoteConfig =

@@ -225,6 +225,7 @@
   "batch_decoupling_add": {
     "bundle_desc": "GUI (graphical user interface)",
     "code_references": [
+      "app.freerouting.gui.workspace.progress.GuiRoutingJobWorker",
       "app.freerouting.gui.workspace.progress.ScreenMessages"
     ],
     "english_hash": "e515e84d43201d8db632f492d1fb9fb829abb8226a5a81297d3d5fa11e7e3ee4",
@@ -247,6 +248,7 @@
   "batch_decoupling_layer": {
     "bundle_desc": "GUI (graphical user interface)",
     "code_references": [
+      "app.freerouting.gui.workspace.progress.GuiRoutingJobWorker",
       "app.freerouting.gui.workspace.progress.ScreenMessages"
     ],
     "english_hash": "c0b7620673f9c328fe519e346d777a3104261e460bb358a134bc699a78a76d75",

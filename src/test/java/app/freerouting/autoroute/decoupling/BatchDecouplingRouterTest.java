@@ -240,14 +240,14 @@ class BatchDecouplingRouterTest {
     settings.applyBoardSpecificOptimizations(board);
     settings.autorouter.maxPasses = 1;
     settings.autorouter.maxItems = 10;
+    settings.optimizer.maxPasses = 0;
+    settings.setRunOptimizer(false);
     settings.decoupling = new DecouplingSettings();
     settings.decoupling.enabled = true;
     settings.decoupling.lockMode = DecouplingLockMode.HARD;
     job.routerSettings = settings;
 
-    app.freerouting.autoroute.pipeline.BatchAutorouter router =
-        new app.freerouting.autoroute.pipeline.BatchAutorouter(job);
-    router.runBatchLoop();
+    app.freerouting.autoroute.pipeline.RoutingPipeline.create(job).run();
 
     // Verify DRC remains completely clean after decoupling + fanout + autorouting pass
     int postDrc = new DesignRulesChecker(board, null).getAllClearanceViolations().size();
@@ -317,13 +317,13 @@ class BatchDecouplingRouterTest {
       settingsWithout.applyBoardSpecificOptimizations(boardWithout);
       settingsWithout.autorouter.maxPasses = 1;
       settingsWithout.autorouter.maxItems = 15;
+      settingsWithout.optimizer.maxPasses = 0;
+      settingsWithout.setRunOptimizer(false);
       settingsWithout.decoupling = new DecouplingSettings();
       settingsWithout.decoupling.enabled = false;
       jobWithout.routerSettings = settingsWithout;
 
-      app.freerouting.autoroute.pipeline.BatchAutorouter routerWithout =
-          new app.freerouting.autoroute.pipeline.BatchAutorouter(jobWithout);
-      routerWithout.runBatchLoop();
+      app.freerouting.autoroute.pipeline.RoutingPipeline.create(jobWithout).run();
 
       long viasWithout =
           boardWithout.getItems().stream()
@@ -351,6 +351,8 @@ class BatchDecouplingRouterTest {
       settingsWith.applyBoardSpecificOptimizations(boardWith);
       settingsWith.autorouter.maxPasses = 1;
       settingsWith.autorouter.maxItems = 15;
+      settingsWith.optimizer.maxPasses = 0;
+      settingsWith.setRunOptimizer(false);
       settingsWith.decoupling = new DecouplingSettings();
       settingsWith.decoupling.enabled = true;
       settingsWith.decoupling.lockMode = DecouplingLockMode.HARD;
@@ -359,9 +361,7 @@ class BatchDecouplingRouterTest {
       settingsWith.decoupling.includeReviewCandidates = true;
       jobWith.routerSettings = settingsWith;
 
-      app.freerouting.autoroute.pipeline.BatchAutorouter routerWith =
-          new app.freerouting.autoroute.pipeline.BatchAutorouter(jobWith);
-      routerWith.runBatchLoop();
+      app.freerouting.autoroute.pipeline.RoutingPipeline.create(jobWith).run();
 
       long viasWith =
           boardWith.getItems().stream()

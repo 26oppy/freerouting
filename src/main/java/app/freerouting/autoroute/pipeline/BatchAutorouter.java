@@ -196,7 +196,6 @@ public final class BatchAutorouter extends NamedAlgorithm {
 
   private java.util.function.Predicate<String> repeatsPassLoop;
   private String strategyName;
-  boolean decouplingPassCompleted;
 
   void setStrategyName(String strategyName) {
     this.strategyName = strategyName;

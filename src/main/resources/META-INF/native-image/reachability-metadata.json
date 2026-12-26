@@ -465,6 +465,9 @@
           "name": "candidatesTotal"
         },
         {
+          "name": "coupledViaPairs"
+        },
+        {
           "name": "cpuSeconds"
         },
         {
@@ -472,6 +475,9 @@
         },
         {
           "name": "failed"
+        },
+        {
+          "name": "fallbackViaPairs"
         },
         {
           "name": "strapsRouted"
@@ -1393,6 +1399,12 @@
         },
         {
           "name": "oppositeSideRouting"
+        },
+        {
+          "name": "powerNets"
+        },
+        {
+          "name": "groundNets"
         }
       ],
       "methods": [

@@ -661,7 +661,7 @@
     "is_html": false,
     "java_class": "app.freerouting.gui.windows.routing.WindowAutorouteParameter",
     "max_length_hint": null,
-    "needs_retranslation": true,
+    "needs_retranslation": false,
     "placeholders": [],
     "related_keys": [
       "mutual_inductance_bias_tooltip"

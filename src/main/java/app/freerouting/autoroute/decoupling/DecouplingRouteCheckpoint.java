@@ -139,8 +139,7 @@ public final class DecouplingRouteCheckpoint {
       if (id > maxIdBefore
           && (item instanceof ViaObstacleArea
               || netNumbers.isEmpty()
-              || containsAnyNet(item, netNumbers)
-              || id > maxIdBefore)) {
+              || containsAnyNet(item, netNumbers))) {
         toRemove.add(item);
       }
     }

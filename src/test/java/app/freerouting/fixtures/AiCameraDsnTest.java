@@ -104,6 +104,11 @@ class AiCameraDsnTest extends RoutingFixtureTest {
 
     IdentificationResult result = DecouplingIdentifier.identify(board);
     assertNotNull(result);
+    assertTrue(result.summary().components() > 0, "Expected components in ai-camera-rev3.2.dsn");
+    assertTrue(
+        result.summary().decoupling() > 0,
+        "Expected identified decoupling capacitors in ai-camera-rev3.2.dsn");
+    assertFalse(result.candidates().isEmpty(), "Expected decoupling candidates list non-empty");
 
     System.out.println("\n=== DECOUPLING IDENTIFICATION SUMMARY ===");
     System.out.println("Total components: " + result.summary().components());
@@ -142,6 +147,8 @@ class AiCameraDsnTest extends RoutingFixtureTest {
     DecouplingRoutingSummary summary = BatchDecouplingRouter.run(board, settings, null);
 
     assertNotNull(summary);
+    assertTrue(summary.candidatesTotal() > 0, "Expected decoupling candidates to be processed");
+    assertTrue(summary.strapsRouted() > 0, "Expected at least one decoupling strap routed");
     System.out.println("\n=== DECOUPLING ROUTING SUMMARY ===");
     System.out.println("Candidates total: " + summary.candidatesTotal());
     System.out.println("Straps routed: " + summary.strapsRouted());

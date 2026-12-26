@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.freerouting.autoroute.pipeline.BatchAutorouter;
+import app.freerouting.autoroute.pipeline.RoutingPipeline;
 import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.Item;
 import app.freerouting.board.model.items.Trace;
@@ -46,12 +46,12 @@ public class DecouplingManifestAndRegressionTest {
     settings.applyBoardSpecificOptimizations(board);
     settings.autorouter.maxPasses = 1;
     settings.optimizer.maxPasses = 0;
+    settings.setRunOptimizer(false);
     settings.decoupling.enabled = true;
     settings.decoupling.includeReviewCandidates = true;
     job.routerSettings = settings;
 
-    BatchAutorouter router = new BatchAutorouter(job);
-    router.runBatchLoop();
+    RoutingPipeline.create(job).run();
 
     // Verify manifest telemetry
     Path manifestPath = tempDir.resolve("routing_result.json");
@@ -83,14 +83,14 @@ public class DecouplingManifestAndRegressionTest {
     // Run 1
     RoutingBoard board1 = DsnTestFixtures.loadBoard(fixture);
     RoutingJob job1 = createJob(board1);
-    BatchAutorouter router1 = new BatchAutorouter(job1);
-    router1.runBatchLoop();
+    job1.routerSettings.setRunOptimizer(false);
+    RoutingPipeline.create(job1).run();
 
     // Run 2
     RoutingBoard board2 = DsnTestFixtures.loadBoard(fixture);
     RoutingJob job2 = createJob(board2);
-    BatchAutorouter router2 = new BatchAutorouter(job2);
-    router2.runBatchLoop();
+    job2.routerSettings.setRunOptimizer(false);
+    RoutingPipeline.create(job2).run();
 
     long traces1 = board1.getItems().stream().filter(it -> it instanceof Trace).count();
     long traces2 = board2.getItems().stream().filter(it -> it instanceof Trace).count();

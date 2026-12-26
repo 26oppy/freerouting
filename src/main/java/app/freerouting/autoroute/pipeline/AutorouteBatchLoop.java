@@ -13,7 +13,6 @@ import static app.freerouting.autoroute.pipeline.BatchAutorouter.STOP_AT_PASS_MO
 
 import app.freerouting.autoroute.BoardHistory;
 import app.freerouting.autoroute.PerformanceProfiler;
-import app.freerouting.autoroute.decoupling.BatchDecouplingRouter;
 import app.freerouting.autoroute.events.TaskStateChangedEvent;
 import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.Item;
@@ -98,55 +97,6 @@ final class AutorouteBatchLoop {
           router.settings.getPlaneViaCosts(),
           prefCosts,
           againstCosts);
-    }
-
-    if (router.settings.isDecouplingEnabled() && !router.decouplingPassCompleted) {
-      router.decouplingPassCompleted = true;
-      job.logInfo("Decoupling capacitor pre-routing pass started.");
-      Instant decapStart = Instant.now();
-      float decapCpuStart = AutorouteRuntimeMetrics.currentThreadCpuSeconds();
-      RouterCounters decapStartCounters = new RouterCounters();
-      decapStartCounters.phase = "decoupling";
-      decapStartCounters.queuedToBeRoutedCount = 0;
-      decapStartCounters.routedCount = 0;
-      decapStartCounters.failedToBeRoutedCount = 0;
-      decapStartCounters.fanoutExtraViasCount = 0;
-      router.fireBoardUpdatedEvent(
-          new BoardStatistics(router.board), decapStartCounters, router.board);
-
-      app.freerouting.autoroute.decoupling.DecouplingRoutingSummary summary =
-          BatchDecouplingRouter.run(router.board, router.settings, router.thread);
-      if (job.resultPhaseMetrics != null && summary != null) {
-        app.freerouting.core.results.RoutingResultManifest.DecouplingPhaseDetail phase =
-            new app.freerouting.core.results.RoutingResultManifest.DecouplingPhaseDetail();
-        phase.durationSeconds =
-            (float) (java.time.Duration.between(decapStart, Instant.now()).toMillis() / 1000.0);
-        float decapCpuEnd = AutorouteRuntimeMetrics.currentThreadCpuSeconds();
-        if (decapCpuStart >= 0f && decapCpuEnd >= decapCpuStart) {
-          phase.cpuSeconds = decapCpuEnd - decapCpuStart;
-        }
-        phase.candidatesTotal = summary.candidatesTotal();
-        phase.strapsRouted = summary.strapsRouted();
-        phase.alreadyConnected = summary.alreadyConnected();
-        phase.viasPlaced = summary.viasPlaced();
-        phase.coupledViaPairs = summary.coupledViaPairs();
-        phase.fallbackViaPairs = summary.fallbackViaPairs();
-        phase.failed = summary.failed();
-        phase.totalStrapLengthMm = summary.totalStrapLengthMm();
-        job.resultPhaseMetrics.decoupling = phase;
-      }
-      if (summary != null) {
-        RouterCounters decouplingCounters = new RouterCounters();
-        decouplingCounters.phase = "decoupling";
-        decouplingCounters.passCount = 1;
-        decouplingCounters.queuedToBeRoutedCount = summary.candidatesTotal();
-        decouplingCounters.routedCount = summary.strapsRouted();
-        decouplingCounters.failedToBeRoutedCount = summary.failed();
-        decouplingCounters.fanoutExtraViasCount = summary.viasPlaced();
-        BoardStatistics stats = new BoardStatistics(router.board);
-        decouplingCounters.incompleteCount = stats.connections.incompleteCount;
-        router.fireBoardUpdatedEvent(stats, decouplingCounters, router.board);
-      }
     }
 
     job.logDebug(
@@ -363,7 +313,7 @@ final class AutorouteBatchLoop {
     boolean continueAutorouting = isRouterEnabled;
     if (isRouterEnabled) {
       if (router.settings.isDecouplingEnabled()) {
-        java.util.Set<Integer> decouplingNets = new java.util.HashSet<>();
+        java.util.Set<Integer> decouplingNets = new java.util.LinkedHashSet<>();
         for (Item it : router.board.getItems()) {
           if (it.isDecouplingProtected()) {
             for (int n = 0; n < it.netCount(); n++) {

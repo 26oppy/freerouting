@@ -233,14 +233,26 @@ public class GuiRoutingJobWorker extends InteractiveActionThread {
               if (event.getRouterCounters().passCount == null) {
                 decapMessage = tm.getText("batch_decoupling_start_message");
               } else {
+                int queued =
+                    event.getRouterCounters().queuedToBeRoutedCount == null
+                        ? 0
+                        : event.getRouterCounters().queuedToBeRoutedCount;
+                int routed =
+                    event.getRouterCounters().routedCount == null
+                        ? 0
+                        : event.getRouterCounters().routedCount;
+                int failed =
+                    event.getRouterCounters().failedToBeRoutedCount == null
+                        ? 0
+                        : event.getRouterCounters().failedToBeRoutedCount;
                 decapMessage =
-                    "Decoupling pass (routed "
-                        + event.getRouterCounters().routedCount
-                        + ", failed "
-                        + event.getRouterCounters().failedToBeRoutedCount
-                        + ", +"
-                        + extraVias
-                        + " vias)";
+                    tm.getText(
+                            "batch_decoupling_add", String.valueOf(queued), String.valueOf(routed))
+                        + " | "
+                        + tm.getText(
+                            "batch_decoupling_layer",
+                            String.valueOf(failed),
+                            String.valueOf(extraVias));
               }
               sessionPort.publishProgress(
                   new RouteProgress(

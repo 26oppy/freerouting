@@ -1,10 +1,12 @@
 package app.freerouting.autoroute.decoupling;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import app.freerouting.autoroute.pipeline.BatchAutorouter;
+import app.freerouting.autoroute.pipeline.RoutingPipeline;
+import app.freerouting.board.facade.BasicBoard;
 import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.Item;
 import app.freerouting.board.model.items.Pin;
@@ -119,13 +121,13 @@ class Stage7PreRoutedAndLockingTest {
     settings.applyBoardSpecificOptimizations(board);
     settings.autorouter.maxPasses = 5;
     settings.autorouter.maxItems = 50;
+    settings.setRunOptimizer(false);
     settings.decoupling = new DecouplingSettings();
     settings.decoupling.enabled = true;
     settings.decoupling.lockMode = DecouplingLockMode.HARD;
     job.routerSettings = settings;
 
-    BatchAutorouter router = new BatchAutorouter(job);
-    router.runBatchLoop();
+    RoutingPipeline.create(job).run();
 
     int postDrc = new DesignRulesChecker(board, null).getAllClearanceViolations().size();
     assertEquals(0, postDrc, "Full-board autoroute with decoupling must have 0 DRC violations");
@@ -136,10 +138,119 @@ class Stage7PreRoutedAndLockingTest {
         assertTrue(
             item.getFixedState() == FixedState.SYSTEM_FIXED
                 || item.getFixedState().isPreservedRoute(),
-            "HARD-locked decoupling copper must remain fixed after BatchAutorouter");
+            "HARD-locked decoupling copper must remain fixed after RoutingPipeline");
         lockedCopperCount++;
       }
     }
     assertTrue(lockedCopperCount > 0, "Expected locked decoupling copper to survive autorouting");
+  }
+
+  @Test
+  void testSoftLockModeProtectsDuringDecouplingAndUnfixesAfterAutoroute() throws IOException {
+    RoutingBoard board = DsnTestFixtures.loadBoard("Issue508-DAC2020_bm01.dsn");
+    RouterSettings settings = new DefaultSettings().getSettings();
+    settings.setLayerCount(board.getLayerCount());
+    settings.applyBoardSpecificOptimizations(board);
+    settings.decoupling = new DecouplingSettings();
+    settings.decoupling.enabled = true;
+    settings.decoupling.lockMode = DecouplingLockMode.SOFT;
+
+    // Immediately after decoupling pass (before autoroute), SOFT items must be SYSTEM_FIXED
+    DecouplingRoutingSummary summary = BatchDecouplingRouter.run(board, settings, null);
+    assertNotNull(summary);
+    int protectedFixedCount = 0;
+    for (Item item : board.getItems()) {
+      if ((item instanceof Trace || item instanceof Via) && item.isDecouplingProtected()) {
+        assertTrue(
+            item.getFixedState() == FixedState.SYSTEM_FIXED
+                || item.getFixedState().isPreservedRoute(),
+            "SOFT-locked decoupling copper must be SYSTEM_FIXED through fanout");
+        protectedFixedCount++;
+      }
+    }
+    assertTrue(protectedFixedCount > 0, "Expected SOFT-locked decoupling copper after pre-route");
+
+    // After RoutingPipeline autoroute, SOFT items transition to UNFIXED while retaining protection
+    RoutingBoard board2 = DsnTestFixtures.loadBoard("Issue508-DAC2020_bm01.dsn");
+    RoutingJob job = new RoutingJob();
+    job.board = board2;
+    job.thread =
+        new StoppableThread() {
+          @Override
+          protected void threadAction() {}
+        };
+    RouterSettings settings2 = new DefaultSettings().getSettings();
+    settings2.setLayerCount(board2.getLayerCount());
+    settings2.applyBoardSpecificOptimizations(board2);
+    settings2.autorouter.maxPasses = 1;
+    settings2.autorouter.maxItems = 10;
+    settings2.setRunOptimizer(false);
+    settings2.decoupling = new DecouplingSettings();
+    settings2.decoupling.enabled = true;
+    settings2.decoupling.lockMode = DecouplingLockMode.SOFT;
+    job.routerSettings = settings2;
+
+    RoutingPipeline.create(job).run();
+
+    int unfixedProtectedCount = 0;
+    for (Item item : board2.getItems()) {
+      if ((item instanceof Trace || item instanceof Via)
+          && item.isDecouplingProtected()
+          && item.getFixedState() == FixedState.UNFIXED) {
+        unfixedProtectedCount++;
+      }
+    }
+    assertTrue(
+        unfixedProtectedCount > 0,
+        "SOFT-locked decoupling copper must transition to UNFIXED for autorouting while staying"
+            + " decoupling-protected");
+  }
+
+  @Test
+  void testNoneLockModeDoesNotProtectOrFixItems() throws IOException {
+    RoutingBoard board = DsnTestFixtures.loadBoard("Issue508-DAC2020_bm01.dsn");
+    RouterSettings settings = new DefaultSettings().getSettings();
+    settings.setLayerCount(board.getLayerCount());
+    settings.applyBoardSpecificOptimizations(board);
+    settings.decoupling = new DecouplingSettings();
+    settings.decoupling.enabled = true;
+    settings.decoupling.lockMode = DecouplingLockMode.NONE;
+
+    DecouplingRoutingSummary summary = BatchDecouplingRouter.run(board, settings, null);
+    assertNotNull(summary);
+    assertTrue(summary.strapsRouted() > 0, "Expected straps routed in NONE lock mode");
+
+    for (Item item : board.getItems()) {
+      assertFalse(
+          item.isDecouplingProtected(),
+          "NONE lock mode must not mark any item as decoupling-protected");
+    }
+  }
+
+  @Test
+  void testDecouplingFlagsSurviveBoardSerializationRoundTrip() throws IOException {
+    RoutingBoard board = DsnTestFixtures.loadBoard("Issue508-DAC2020_bm01.dsn");
+    RouterSettings settings = new DefaultSettings().getSettings();
+    settings.setLayerCount(board.getLayerCount());
+    settings.applyBoardSpecificOptimizations(board);
+    settings.decoupling = new DecouplingSettings();
+    settings.decoupling.enabled = true;
+    settings.decoupling.lockMode = DecouplingLockMode.HARD;
+
+    DecouplingRoutingSummary summary = BatchDecouplingRouter.run(board, settings, null);
+    assertNotNull(summary);
+
+    long protectedBefore = board.getItems().stream().filter(Item::isDecouplingProtected).count();
+    assertTrue(protectedBefore > 0, "Expected decoupling-protected items before serialization");
+
+    byte[] serialized = board.serialize(false);
+    RoutingBoard restored = (RoutingBoard) BasicBoard.deserialize(serialized);
+    assertNotNull(restored);
+
+    long protectedAfter = restored.getItems().stream().filter(Item::isDecouplingProtected).count();
+    assertEquals(
+        protectedBefore,
+        protectedAfter,
+        "Item.decouplingFlags must survive board serialization round-trip");
   }
 }

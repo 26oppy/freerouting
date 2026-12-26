@@ -117,6 +117,8 @@ public class MazeSearchEngine {
 
   int rippableRoomsAccepted;
 
+  int doorExpansions;
+
   /** Creates a new instance of MazeSearchEngine. */
   MazeSearchEngine(AutorouteEngine autorouteEngine, AutorouteControl ctrl) {
     this.autorouteEngine = autorouteEngine;
@@ -436,6 +438,19 @@ public class MazeSearchEngine {
     if (this.destinationDoor != null) {
       return false; // destination already reached
     }
+    if (this.ctrl.maxDoorExpansions < Integer.MAX_VALUE
+        && this.doorExpansions >= this.ctrl.maxDoorExpansions) {
+      this.failureReason =
+          new FailureReason(
+              FailureReason.FailureType.CLEARANCE_WALKED_EXHAUSTED,
+              "Maze door expansion limit ("
+                  + this.ctrl.maxDoorExpansions
+                  + ") reached for net #"
+                  + ctrl.netNumber,
+              new FailureReason.FailureContext(
+                  ctrl.netNumber, null, null, null, this.doorExpansions));
+      return false;
+    }
     MazeListElement listElement = null;
     MazeSearchElement currentDoorSection = null;
     // Search the next element, which is not yet expanded.
@@ -485,6 +500,7 @@ public class MazeSearchEngine {
     currentDoorSection.roomRipped = listElement.roomRipped;
     currentDoorSection.ripupCost = listElement.ripupCost;
     currentDoorSection.adjustment = listElement.adjustment;
+    this.doorExpansions++;
 
     if (listElement.door instanceof DrillPage) {
       expansionEngine.expandToDrillsOfPage(listElement);

@@ -31,6 +31,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -1384,13 +1385,13 @@ public final class BatchDecouplingRouter {
       }
     }
 
-    Set<Item> filteredSupply = new HashSet<>();
+    Set<Item> filteredSupply = new LinkedHashSet<>();
     for (Item it : supplyConnected) {
       if (it == supplyPin || it.isOnLayer(capLayer)) {
         filteredSupply.add(it);
       }
     }
-    Set<Item> filteredTarget = new HashSet<>();
+    Set<Item> filteredTarget = new LinkedHashSet<>();
     for (Item it : targetConnected) {
       if (it == targetItem || it.isOnLayer(targetLayer)) {
         filteredTarget.add(it);
@@ -1440,7 +1441,7 @@ public final class BatchDecouplingRouter {
                     && settings.decoupling != null
                     && settings.decoupling.mutualInductanceBiasWeight != null)
                 ? settings.decoupling.mutualInductanceBiasWeight
-                : 0.2;
+                : DefaultSettings.DEFAULT_DECOUPLING_MUTUAL_INDUCTANCE_BIAS_WEIGHT;
         control.directionalViaBiasTarget = supplyPin.getCenter().toFloat();
         control.directionalViaBiasWeight = biasWeight;
       }
@@ -1662,7 +1663,7 @@ public final class BatchDecouplingRouter {
       return;
     }
     item.setDecouplingProtected(true);
-    if (lockMode == DecouplingLockMode.HARD
+    if ((lockMode == DecouplingLockMode.HARD || lockMode == DecouplingLockMode.SOFT)
         && (item instanceof Trace || item instanceof Via)
         && !item.getFixedState().isPreservedRoute()) {
       item.setFixedState(FixedState.SYSTEM_FIXED);
@@ -1777,7 +1778,7 @@ public final class BatchDecouplingRouter {
     int radiusUnits = (int) Math.ceil(maxEscapeMm * mmResolution);
     IntBox searchBox = pin.boundingBox().offset(radiusUnits);
 
-    Set<Item> targetPlanes = new HashSet<>();
+    Set<Item> targetPlanes = new LinkedHashSet<>();
     boolean[] activePlaneLayers = new boolean[board.getLayerCount()];
     activePlaneLayers[capLayer] = true;
     var tree = board.searchTreeManager.getDefaultTree();
@@ -1799,7 +1800,12 @@ public final class BatchDecouplingRouter {
     AutorouteControl control = new AutorouteControl(board, targetNetNo, settings);
     control.viasAllowed = true;
     control.ripupAllowed = false;
-    control.maxDoorExpansions = 150;
+    control.maxDoorExpansions =
+        (settings != null
+                && settings.decoupling != null
+                && settings.decoupling.maxDoorExpansions != null)
+            ? settings.decoupling.maxDoorExpansions
+            : DefaultSettings.DEFAULT_DECOUPLING_MAX_DOOR_EXPANSIONS;
     for (int i = 0; i < control.layerCount; i++) {
       control.layerActive[i] = (i < activePlaneLayers.length && activePlaneLayers[i]);
     }

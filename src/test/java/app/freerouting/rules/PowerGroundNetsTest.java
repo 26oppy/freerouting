@@ -211,6 +211,11 @@ class PowerGroundNetsTest {
         "DRV_VS_A",
         "ADC_VD_IN",
         "SENS_HT_1",
+        "PE0",
+        "PE1",
+        "PE_CLK",
+        "VD",
+        "VS",
         // Unprefixed pin/connector designators
         "1P",
         "2P",
