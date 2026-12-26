@@ -301,7 +301,8 @@ public final class FRLogger {
    * powers of ten, so that a warning raised in a loop cannot flood the log.
    */
   private static long countWarning(String msg) {
-    if (warningCounts.size() >= COUNTED_WARNINGS && !warningCounts.containsKey(msg)) {
+    if (msg == null
+        || (warningCounts.size() >= COUNTED_WARNINGS && !warningCounts.containsKey(msg))) {
       return 1;
     }
     return warningCounts.merge(msg, 1L, Long::sum);

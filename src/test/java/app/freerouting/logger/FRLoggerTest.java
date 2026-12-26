@@ -1,6 +1,7 @@
 package app.freerouting.logger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 import java.util.Arrays;
 import java.util.UUID;
@@ -26,5 +27,11 @@ class FRLoggerTest {
             .map(entry -> entry.getMessage().replace(" " + topic, ""))
             .toArray(String[]::new);
     assertArrayEquals(expected, messages);
+  }
+
+  @Test
+  void nullWarningDoesNotThrow() {
+    var topic = UUID.randomUUID();
+    assertDoesNotThrow(() -> FRLogger.warn(null, topic));
   }
 }
