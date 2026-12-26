@@ -237,6 +237,8 @@ public final class DegreeTwoViaNudgingOperator implements SignalIntegrityOperato
 
     TileShape[] s1 = newP1.offsetShapes(t1.getHalfWidth(), 0, newP1.cornerCount());
     TileShape[] s2 = newP2.offsetShapes(t2.getHalfWidth(), 0, newP2.cornerCount());
+    Set<Pin> contactPins1 = t1.touchingPinsAtEndCorners();
+    Set<Pin> contactPins2 = t2.touchingPinsAtEndCorners();
 
     boolean removedV = false;
     boolean removed1 = false;
@@ -281,11 +283,11 @@ public final class DegreeTwoViaNudgingOperator implements SignalIntegrityOperato
         return OperatorSupport.rejectClearance(telemetry);
       }
 
-      ins1 = OperatorSupport.checkAndInsertTrace(board, t1, newP1, s1);
+      ins1 = OperatorSupport.checkAndInsertTrace(board, t1, newP1, s1, contactPins1);
       if (ins1 == null) {
         return OperatorSupport.rejectClearance(telemetry);
       }
-      ins2 = OperatorSupport.checkAndInsertTrace(board, t2, newP2, s2);
+      ins2 = OperatorSupport.checkAndInsertTrace(board, t2, newP2, s2, contactPins2);
       if (ins2 == null) {
         return OperatorSupport.rejectClearance(telemetry);
       }

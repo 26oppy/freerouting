@@ -3,6 +3,7 @@ package app.freerouting.board.signalintegrity.operators;
 import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.DrillItem;
 import app.freerouting.board.model.items.Item;
+import app.freerouting.board.model.items.Pin;
 import app.freerouting.board.model.items.Trace;
 import app.freerouting.board.model.structure.AngleRestriction;
 import app.freerouting.board.searchtree.ShapeSearchTree;
@@ -25,9 +26,10 @@ import java.util.Set;
  * Tier 4 Wave 1 collective ribbon-spreading operator with rigid pair-lock protection and foreign
  * drill (pin/via) repulsion.
  *
- * <p>Shifts movable interior trace spans atomically inside a {@link BoardDeltaJournal#mark()} /
- * {@link BoardDeltaJournal#rollbackTo(int)} savepoint, validating moved candidate shapes against
- * both the live board and sibling candidates to prevent self-collision.
+ * <p>Shifts movable first interior trace spans ({@code corners[1] -> corners[2]}) atomically inside
+ * a {@link BoardDeltaJournal#mark()} / {@link BoardDeltaJournal#rollbackTo(int)} savepoint,
+ * validating moved candidate shapes against both the live board and sibling candidates to prevent
+ * self-collision.
  */
 public final class CollectiveRibbonOperator implements SignalIntegrityOperator {
 
@@ -368,6 +370,9 @@ public final class CollectiveRibbonOperator implements SignalIntegrityOperator {
       return false;
     }
 
+    Set<Pin> contactPinsA = traceA.touchingPinsAtEndCorners();
+    Set<Pin> contactPinsB = traceB.touchingPinsAtEndCorners();
+
     // Atomic two-trace transaction: remove BOTH before checking/inserting so traceA's new
     // position is never falsely blocked by traceB's old (vacated) position!
     boolean removedA = false;
@@ -388,11 +393,11 @@ public final class CollectiveRibbonOperator implements SignalIntegrityOperator {
       }
       removedB = true;
 
-      insA = OperatorSupport.checkAndInsertTrace(board, traceA, candA, shapesA);
+      insA = OperatorSupport.checkAndInsertTrace(board, traceA, candA, shapesA, contactPinsA);
       if (insA == null) {
         return OperatorSupport.rejectClearance(telemetry);
       }
-      insB = OperatorSupport.checkAndInsertTrace(board, traceB, candB, shapesB);
+      insB = OperatorSupport.checkAndInsertTrace(board, traceB, candB, shapesB, contactPinsB);
       if (insB == null) {
         return OperatorSupport.rejectClearance(telemetry);
       }

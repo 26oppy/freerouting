@@ -2,6 +2,7 @@ package app.freerouting.board.signalintegrity.operators;
 
 import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.Item;
+import app.freerouting.board.model.items.Pin;
 import app.freerouting.board.model.items.Trace;
 import app.freerouting.board.signalintegrity.adapter.BoardDeltaJournal;
 import app.freerouting.board.signalintegrity.query.MoveTelemetry;
@@ -17,8 +18,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Slides unfixed interior trace spans laterally away from adjacent-layer {@link AntipadWall}
- * clusters on reference planes to preserve continuous return-current paths.
+ * Slides unfixed first interior trace spans ({@code corners[1] -> corners[2]}) laterally away from
+ * adjacent-layer {@link AntipadWall} clusters on reference planes to preserve continuous
+ * return-current paths.
  */
 public final class AntipadAvoidanceOperator implements SignalIntegrityOperator {
 
@@ -96,12 +98,10 @@ public final class AntipadAvoidanceOperator implements SignalIntegrityOperator {
           OperatorSupport.shiftAlongIncidentLegs(poly, -this.stepUnits, context.angleRestriction());
       Polyline[] legCandidates = new Polyline[] {legPlus, legMinus};
       boolean moved = false;
-      boolean triedLeg = false;
       for (Polyline cand : legCandidates) {
         if (cand == null) {
           continue;
         }
-        triedLeg = true;
         if (!passesMoveGuards(board, poly, cand, wallCx, wallCy, baseDist, context, telemetry)) {
           continue;
         }
@@ -112,7 +112,7 @@ public final class AntipadAvoidanceOperator implements SignalIntegrityOperator {
           break;
         }
       }
-      if (moved || triedLeg) {
+      if (moved) {
         continue;
       }
 
@@ -198,6 +198,7 @@ public final class AntipadAvoidanceOperator implements SignalIntegrityOperator {
       Polyline candPolyline,
       BoardDeltaJournal journal,
       MoveTelemetry telemetry) {
+    Set<Pin> contactPins = trace.touchingPinsAtEndCorners();
     TileShape[] shapes =
         candPolyline.offsetShapes(trace.getHalfWidth(), 0, Math.min(4, candPolyline.cornerCount()));
     boolean removed = false;
@@ -208,7 +209,8 @@ public final class AntipadAvoidanceOperator implements SignalIntegrityOperator {
         return OperatorSupport.rejectClearance(telemetry);
       }
       removed = true;
-      inserted = OperatorSupport.checkAndInsertTrace(board, trace, candPolyline, shapes);
+      inserted =
+          OperatorSupport.checkAndInsertTrace(board, trace, candPolyline, shapes, contactPins);
       if (inserted == null) {
         return OperatorSupport.rejectClearance(telemetry);
       }

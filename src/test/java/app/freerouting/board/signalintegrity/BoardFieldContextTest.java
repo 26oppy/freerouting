@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import app.freerouting.board.facade.RoutingBoard;
+import app.freerouting.board.model.structure.AngleRestriction;
 import app.freerouting.board.model.structure.FixedState;
 import app.freerouting.board.model.structure.Layer;
 import app.freerouting.board.model.structure.LayerStructure;
+import app.freerouting.board.signalintegrity.query.MoveTelemetry;
 import app.freerouting.board.state.Communication;
+import app.freerouting.board.trace.PolylineTrace;
 import app.freerouting.drc.DesignRulesChecker;
 import app.freerouting.geometry.planar.IntBox;
 import app.freerouting.geometry.planar.IntPoint;
@@ -18,6 +21,8 @@ import app.freerouting.geometry.planar.PolylineShape;
 import app.freerouting.rules.BoardRules;
 import app.freerouting.rules.ClearanceMatrix;
 import app.freerouting.settings.SignalIntegritySettings;
+import java.util.ArrayList;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
 /** Unit tests for {@link BoardFieldContext} quantization, bounds clamping, and buffer reuse. */
@@ -307,5 +312,53 @@ class BoardFieldContextTest {
     double parallelDist =
         ElectrostaticRepulsionRule.segmentToSegmentDistance(0, 0, 100, 0, 50, 25, 150, 25);
     assertEquals(25.0, parallelDist, 1e-6);
+  }
+
+  @Test
+  void straightenModifiedTracesPreChecksBypassShapeAndRejectsObstacle() {
+    RoutingBoard board = createSyntheticBoard(2, new IntBox(0, 0, 10_000, 10_000));
+    int net1 = board.rules.nets.add("N1", 1, true).netNumber;
+    int net2 = board.rules.nets.add("N2", 1, true).netNumber;
+
+    // 3-corner detour trace (1000,2000) -> (5000,3000) -> (9000,2000)
+    Polyline detour =
+        new Polyline(
+            new Point[] {
+              new IntPoint(1_000, 2_000), new IntPoint(5_000, 3_000), new IntPoint(9_000, 2_000),
+            });
+    PolylineTrace trace =
+        board.insertTraceWithoutCleaning(detour, 0, 25, new int[] {net1}, 0, FixedState.UNFIXED);
+
+    // Foreign obstacle blocking the straight bypass segment (1000,2000) -> (9000,2000)
+    Polyline blocker =
+        new Polyline(new Point[] {new IntPoint(5_000, 1_500), new IntPoint(5_000, 2_500)});
+    board.insertTraceWithoutCleaning(blocker, 0, 25, new int[] {net2}, 0, FixedState.USER_FIXED);
+
+    BoardFieldContext ctx = BoardFieldContext.fromBoard(board, 0.5);
+    TreeSet<Integer> modifiedIds = new TreeSet<>();
+    modifiedIds.add(trace.getId());
+    MoveTelemetry telemetry = new MoveTelemetry();
+
+    TraceSpreadingOptimizer.straightenModifiedTraces(
+        board,
+        board.searchTreeManager.getDefaultTree(),
+        ctx,
+        1.0,
+        modifiedIds,
+        AngleRestriction.NONE,
+        new ArrayList<>(),
+        new int[1],
+        null,
+        telemetry);
+
+    assertTrue(
+        telemetry.rejectedClearance() > 0,
+        "Bypass pre-check must evaluate the collapsed segment shape and reject the obstacle");
+    assertEquals(0, telemetry.accepted(), "Blocked bypass must not be accepted");
+    assertSame(
+        trace,
+        board.getItem(trace.getId()),
+        "Rejected bypass must leave the original trace untouched on the board");
+    assertEquals(3, trace.polyline().cornerCount());
   }
 }

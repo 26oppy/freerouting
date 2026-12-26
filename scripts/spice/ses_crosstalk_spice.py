@@ -18,17 +18,16 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-DEFAULT_NGSPICE = r"C:\Users\oppyu\Tools\ngspice\Spice64\bin\ngspice_con.exe"
-
-
 def find_ngspice() -> str:
+    env_path = os.environ.get("NGSPICE")
+    if env_path and os.path.isfile(env_path):
+        return env_path
     found = shutil.which("ngspice_con") or shutil.which("ngspice")
     if found:
         return found
-    if os.path.isfile(DEFAULT_NGSPICE):
-        return DEFAULT_NGSPICE
     raise FileNotFoundError(
-        "ngspice executable not found on PATH or at " + DEFAULT_NGSPICE
+        "ngspice executable not found on PATH; set the NGSPICE environment variable "
+        "to the full path of ngspice_con or ngspice."
     )
 
 

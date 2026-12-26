@@ -587,7 +587,7 @@
     "is_html": false,
     "java_class": "app.freerouting.gui.windows.routing.WindowAutorouteParameter",
     "max_length_hint": null,
-    "needs_retranslation": false,
+    "needs_retranslation": true,
     "placeholders": [],
     "related_keys": [
       "optimizer_patience_exhaustive"

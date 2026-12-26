@@ -145,7 +145,8 @@ public final class BasicBoardPhysicsAdapter implements BoardPhysicsView {
     return new LayerStackup(specs);
   }
 
-  private static NetGroupingPort defaultNetGrouping(BasicBoard board) {
+  /** Returns a lightweight {@link NetGroupingPort} over the board's {@code differentialPairs}. */
+  public static NetGroupingPort defaultNetGrouping(BasicBoard board) {
     if (board == null || board.rules == null || board.rules.differentialPairs == null) {
       return NetGroupingPort.NONE;
     }

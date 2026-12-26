@@ -197,7 +197,7 @@ public final class SignalIntegrityStage {
             basePolicy.hotSpotAbsFloor(),
             basePolicy.lockConfirmedHintPairs(),
             basePolicy.lockGeometryPairCandidates());
-    NetGroupingPort groupingPort = BasicBoardPhysicsAdapter.fromBoard(job.board).netGroups();
+    NetGroupingPort groupingPort = BasicBoardPhysicsAdapter.defaultNetGrouping(job.board);
 
     StructuralContext structural =
         StructuralClassifier.analyze(job.board, groupingPort, job.thread, false);

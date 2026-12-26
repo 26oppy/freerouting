@@ -87,15 +87,20 @@ final class OperatorSupport {
 
   /**
    * Validates precomputed candidate trace shapes against the live board and inserts {@code cand}
-   * without cleaning. Removes and returns {@code null} if insertion creates any violation.
+   * without cleaning, using {@code contactPins} captured before removing {@code orig}. Removes and
+   * returns {@code null} if insertion creates any violation.
    */
   static PolylineTrace checkAndInsertTrace(
-      RoutingBoard board, PolylineTrace orig, Polyline cand, TileShape[] precomputed) {
-    Set<Pin> contactPins = orig.touchingPinsAtEndCorners();
+      RoutingBoard board,
+      PolylineTrace orig,
+      Polyline cand,
+      TileShape[] precomputed,
+      Set<Pin> contactPins) {
+    Set<Pin> pins = contactPins != null ? contactPins : orig.touchingPinsAtEndCorners();
     for (TileShape shape : precomputed) {
       if (shape == null
           || !board.checkTraceShape(
-              shape, orig.getLayer(), orig.netNumbers, orig.clearanceClassIndex(), contactPins)) {
+              shape, orig.getLayer(), orig.netNumbers, orig.clearanceClassIndex(), pins)) {
         return null;
       }
     }

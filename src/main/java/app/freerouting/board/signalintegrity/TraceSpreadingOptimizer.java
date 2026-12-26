@@ -44,7 +44,6 @@ public final class TraceSpreadingOptimizer {
   /** Default maximum relaxation iterations when none is configured. */
   public static final int DEFAULT_MAX_ITERATIONS = 8;
 
-  private static final int DEFAULT_BLUR_PASSES = 4;
   private static final double WIRE_LENGTH_PENALTY_PER_STEP = 0.015;
   private static final double BEND_PENALTY_PER_CORNER = 0.12;
   private static final double JOG_MIN_SEGMENT_ENERGY = 0.05;
@@ -126,8 +125,6 @@ public final class TraceSpreadingOptimizer {
             : 1.0;
 
     BoardFieldContext context = BoardFieldContext.fromBoard(board, gridResolutionMm);
-    context.clearFields();
-    context.rasterizeStaticBoard(board, DEFAULT_BLUR_PASSES);
 
     return runWithContext(
         board,
@@ -793,7 +790,8 @@ public final class TraceSpreadingOptimizer {
     FixedState fixedState = trace.getFixedState();
     Set<Pin> contactPins = trace.touchingPinsAtEndCorners();
 
-    TileShape[] shapes = candPolyline.offsetShapes(halfWidth, fromSeg, toSeg);
+    int toNo = Math.min(candPolyline.lines.length - 1, toSeg + 2);
+    TileShape[] shapes = candPolyline.offsetShapes(halfWidth, fromSeg, toNo);
     for (TileShape shape : shapes) {
       if (shape == null
           || !board.checkTraceShape(shape, layer, netNumbers, clearanceClass, contactPins)) {
@@ -918,7 +916,7 @@ public final class TraceSpreadingOptimizer {
     };
   }
 
-  private static void straightenModifiedTraces(
+  static void straightenModifiedTraces(
       RoutingBoard board,
       ShapeSearchTree tree,
       BoardFieldContext context,

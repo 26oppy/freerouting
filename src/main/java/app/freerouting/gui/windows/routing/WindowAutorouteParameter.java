@@ -644,9 +644,6 @@ public class WindowAutorouteParameter extends BoardSavableSubWindow {
   }
 
   private void updateOptimizerControlsState(boolean enabled) {
-    if (this.settingsAutorouterSignalIntegrityButton != null) {
-      this.settingsAutorouterSignalIntegrityButton.setEnabled(enabled);
-    }
     if (this.optimizerMaxPassesLabel != null) {
       this.optimizerMaxPassesLabel.setEnabled(enabled);
     }
