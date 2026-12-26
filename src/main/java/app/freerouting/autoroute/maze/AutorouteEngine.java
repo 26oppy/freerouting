@@ -20,6 +20,7 @@ import app.freerouting.board.facade.RoutingBoard;
 import app.freerouting.board.model.items.Item;
 import app.freerouting.board.searchtree.SearchTreeObject;
 import app.freerouting.board.searchtree.ShapeSearchTree;
+import app.freerouting.datastructures.SearchLimit;
 import app.freerouting.datastructures.Stoppable;
 import app.freerouting.datastructures.TimeLimit;
 import app.freerouting.geometry.planar.IntBox;
@@ -30,8 +31,10 @@ import app.freerouting.logger.FRLogger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedSet;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
@@ -65,11 +68,11 @@ public class AutorouteEngine {
   /** The net number used for routing in this autoroute algorithm. */
   private int netNumber;
 
-  /** To stop the expansion algorithm after a time limit is exceeded. */
-  private TimeLimit timeLimit;
+  /** To stop the expansion algorithm after a step or time limit is exceeded. */
+  private SearchLimit searchLimit;
 
-  /** The list of incomplete expansion rooms on the routing board. */
-  private List<IncompleteFreeSpaceExpansionRoom> incompleteExpansionRooms;
+  /** The incomplete expansion rooms on the routing board, in insertion order. */
+  private SequencedSet<IncompleteFreeSpaceExpansionRoom> incompleteExpansionRooms;
 
   /** The list of complete expansion rooms on the routing board. */
   private List<CompleteFreeSpaceExpansionRoom> completeExpansionRooms;
@@ -93,8 +96,17 @@ public class AutorouteEngine {
     this.stoppableThread = null;
   }
 
-  /** Initializes a connection search for the specified net number. */
+  /**
+   * Initializes a connection search for the specified net number with a time limit. Kept so that
+   * callers compiled against this signature still link; same as {@link #initConnection(int,
+   * Stoppable, SearchLimit)}.
+   */
   public void initConnection(int netNumber, Stoppable stoppableThread, TimeLimit timeLimit) {
+    initConnection(netNumber, stoppableThread, (SearchLimit) timeLimit);
+  }
+
+  /** Initializes a connection search for the specified net number. */
+  public void initConnection(int netNumber, Stoppable stoppableThread, SearchLimit searchLimit) {
     if (this.maintainDatabase) {
       if (netNumber != this.netNumber) {
         if (this.completeExpansionRooms != null) {
@@ -120,7 +132,7 @@ public class AutorouteEngine {
     }
     this.netNumber = netNumber;
     this.stoppableThread = stoppableThread;
-    this.timeLimit = timeLimit;
+    this.searchLimit = searchLimit;
   }
 
   /**
@@ -353,10 +365,15 @@ public class AutorouteEngine {
     return this.netNumber;
   }
 
-  /** Returns if the user has stopped the autorouter. */
+  /**
+   * Returns if the search limit of the connection is exceeded or the user has stopped the
+   * autorouter. The maze search asks once per step: for each element it takes from the expansion
+   * list and for each start or destination item, room and door it sets up. A {@link
+   * app.freerouting.datastructures.WorkLimit} counts these calls.
+   */
   public boolean isStopRequested() {
-    if (this.timeLimit != null) {
-      if (this.timeLimit.limitExceeded()) {
+    if (this.searchLimit != null) {
+      if (this.searchLimit.limitExceeded()) {
         return true;
       }
     }
@@ -406,7 +423,7 @@ public class AutorouteEngine {
     IncompleteFreeSpaceExpansionRoom newRoom =
         new IncompleteFreeSpaceExpansionRoom(shape, layer, containedShape);
     if (this.incompleteExpansionRooms == null) {
-      this.incompleteExpansionRooms = new ArrayList<>();
+      this.incompleteExpansionRooms = new LinkedHashSet<>();
     }
     this.incompleteExpansionRooms.add(newRoom);
     return newRoom;
@@ -423,8 +440,7 @@ public class AutorouteEngine {
     if (incompleteExpansionRooms.isEmpty()) {
       return null;
     }
-    Iterator<IncompleteFreeSpaceExpansionRoom> it = incompleteExpansionRooms.iterator();
-    return it.next();
+    return incompleteExpansionRooms.getFirst();
   }
 
   /** Removes an incomplete room from the database. */

@@ -4,6 +4,7 @@ import app.freerouting.geometry.planar.RegularTileShape;
 import app.freerouting.geometry.planar.ShapeBoundingDirections;
 import app.freerouting.logger.FRLogger;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.locks.Lock;
@@ -112,6 +113,15 @@ public class MinAreaTree extends ShapeTree {
    * and get the same order as {@link #overlapsUnlocked(RegularTileShape, List)}.
    */
   protected final void collectOverlapsUnlocked(RegularTileShape shape, List<Leaf> result) {
+    collectOverlapsUnlocked(shape, ALL_LAYERS, result);
+  }
+
+  /**
+   * Like {@link #collectOverlapsUnlocked(RegularTileShape, List)}, but skips the subtrees without a
+   * shape on one of layers, see {@link TreeNode#layers}.
+   */
+  protected final void collectOverlapsUnlocked(
+      RegularTileShape shape, long layers, List<Leaf> result) {
     if (this.root == null) {
       return;
     }
@@ -121,7 +131,7 @@ public class MinAreaTree extends ShapeTree {
       TreeNode currentNode;
       while ((currentNode = stack.pop()) != null) {
         onNodeVisited();
-        if (currentNode.boundingShape.intersects(shape)) {
+        if (currentNode.hasShapesOn(layers) && currentNode.boundingShape.intersects(shape)) {
           if (currentNode instanceof Leaf leaf) {
             result.add(leaf);
           } else {
@@ -132,6 +142,131 @@ public class MinAreaTree extends ShapeTree {
       }
     } finally {
       releaseScratchStack(stack);
+    }
+  }
+
+  /**
+   * Appends leaves overlapping at least one shape in {@code shapes} within {@code overallBounds}
+   * into {@code result} in traversal order, while the read lock is held.
+   *
+   * <p>Active query shapes are partitioned per tree branch via a 64-bit mask (using up to 64
+   * contiguous shape buckets when {@code shapes.length > 64}) so subtrees only test shapes that
+   * intersected their ancestors.
+   */
+  protected final void collectOverlapsUnlocked(
+      RegularTileShape overallBounds, RegularTileShape[] shapes, List<Leaf> result) {
+    collectOverlapsUnlocked(overallBounds, shapes, ALL_LAYERS, result);
+  }
+
+  /**
+   * Like {@link #collectOverlapsUnlocked(RegularTileShape, RegularTileShape[], List)}, but skips
+   * the subtrees without a shape on one of layers, see {@link TreeNode#layers}.
+   */
+  protected final void collectOverlapsUnlocked(
+      RegularTileShape overallBounds, RegularTileShape[] shapes, long layers, List<Leaf> result) {
+    if (this.root == null || shapes == null || shapes.length == 0) {
+      return;
+    }
+    if (shapes.length == 1) {
+      collectOverlapsUnlocked(shapes[0], layers, result);
+      return;
+    }
+    final int numBuckets;
+    final RegularTileShape[] bucketBounds;
+    final int[] bucketStarts;
+    if (shapes.length <= Long.SIZE) {
+      numBuckets = shapes.length;
+      bucketBounds = shapes;
+      bucketStarts = null;
+    } else {
+      numBuckets = Long.SIZE;
+      bucketBounds = new RegularTileShape[numBuckets];
+      bucketStarts = new int[numBuckets + 1];
+      for (int b = 0; b < numBuckets; b++) {
+        int start = (int) (((long) b * shapes.length) / numBuckets);
+        int end = (int) (((long) (b + 1) * shapes.length) / numBuckets);
+        bucketStarts[b] = start;
+        RegularTileShape union = null;
+        for (int i = start; i < end; i++) {
+          if (shapes[i] != null) {
+            union = union == null ? shapes[i] : union.union(shapes[i]);
+          }
+        }
+        bucketBounds[b] = union;
+      }
+      bucketStarts[numBuckets] = shapes.length;
+    }
+
+    long initialMask = 0L;
+    for (int b = 0; b < numBuckets; b++) {
+      if (bucketBounds[b] != null) {
+        initialMask |= (1L << b);
+      }
+    }
+    if (initialMask == 0L) {
+      return;
+    }
+
+    TreeNode[] nodeStack = new TreeNode[64];
+    long[] maskStack = new long[64];
+    int top = 0;
+    nodeStack[top] = this.root;
+    maskStack[top] = initialMask;
+    top++;
+    while (top > 0) {
+      top--;
+      TreeNode currentNode = nodeStack[top];
+      long parentMask = maskStack[top];
+      onNodeVisited();
+      if (currentNode == null
+          || !currentNode.hasShapesOn(layers)
+          || !currentNode.boundingShape.intersects(overallBounds)) {
+        continue;
+      }
+      long activeMask = 0L;
+      long m = parentMask;
+      while (m != 0L) {
+        int b = Long.numberOfTrailingZeros(m);
+        m &= m - 1L;
+        if (currentNode.boundingShape.intersects(bucketBounds[b])) {
+          activeMask |= (1L << b);
+        }
+      }
+      if (activeMask == 0L) {
+        continue;
+      }
+      if (currentNode instanceof Leaf leaf) {
+        if (bucketStarts == null) {
+          result.add(leaf);
+        } else {
+          long lm = activeMask;
+          boolean matched = false;
+          while (lm != 0L && !matched) {
+            int b = Long.numberOfTrailingZeros(lm);
+            lm &= lm - 1L;
+            for (int i = bucketStarts[b]; i < bucketStarts[b + 1]; i++) {
+              if (shapes[i] != null && leaf.boundingShape.intersects(shapes[i])) {
+                result.add(leaf);
+                matched = true;
+                break;
+              }
+            }
+          }
+        }
+      } else {
+        InnerNode inner = (InnerNode) currentNode;
+        if (top + 2 > nodeStack.length) {
+          int newCapacity = nodeStack.length * 2;
+          nodeStack = Arrays.copyOf(nodeStack, newCapacity);
+          maskStack = Arrays.copyOf(maskStack, newCapacity);
+        }
+        nodeStack[top] = inner.firstChild;
+        maskStack[top] = activeMask;
+        top++;
+        nodeStack[top] = inner.secondChild;
+        maskStack[top] = activeMask;
+        top++;
+      }
     }
   }
 
@@ -166,6 +301,7 @@ public class MinAreaTree extends ShapeTree {
     RegularTileShape newBounds = leaf.boundingShape.union(leafToReplace.boundingShape);
     InnerNode currentParent = leafToReplace.parent;
     InnerNode newNode = new InnerNode(newBounds, currentParent);
+    newNode.layers = leaf.layers | leafToReplace.layers;
 
     if (leafToReplace.parent != null) {
       // Replace the pointer from the parent to the leaf with our new node
@@ -195,6 +331,7 @@ public class MinAreaTree extends ShapeTree {
       InnerNode currentInnerNode = (InnerNode) node;
       currentInnerNode.boundingShape =
           leafToInsert.boundingShape.union(currentInnerNode.boundingShape);
+      currentInnerNode.layers |= leafToInsert.layers;
 
       // Choose the child, so that the area increase of that child after taking the union
       // with the shape of leafToInsert is minimal.
@@ -277,6 +414,15 @@ public class MinAreaTree extends ShapeTree {
     parent.firstChild = null;
     parent.secondChild = null;
     parent.boundingShape = null;
+
+    // recalculate the layers of the ancestors as long as they change
+    for (var node = grandParent; node != null; node = node.parent) {
+      var layers = node.firstChild.layers | node.secondChild.layers;
+      if (layers == node.layers) {
+        break;
+      }
+      node.layers = layers;
+    }
 
     // recalculate the bounding shapes of the ancestors
     // as long as it gets smaller after removing leaf
