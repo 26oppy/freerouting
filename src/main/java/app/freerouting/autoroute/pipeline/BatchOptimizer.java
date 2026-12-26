@@ -1128,7 +1128,7 @@ public final class BatchOptimizer extends NamedAlgorithm {
     double baseline =
         this.minCumulativeTraceLength > 0
             ? this.minCumulativeTraceLength
-            : routingBoard.getStatistics().traces.totalWeightedLength;
+            : routingBoard.getStatistics(job.routerSettings).traces.totalWeightedLength;
 
     return optRouteItemOnBoard(
         job,

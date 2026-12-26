@@ -239,17 +239,17 @@ public class WindowEditVias extends BoardSavableSubWindow {
       }
     }
 
-    private static String formatViaSpan(Padstack padstack) {
+    private String formatViaSpan(Padstack padstack) {
       if (padstack == null) {
         return "";
       }
       app.freerouting.rules.ViaKind kind = app.freerouting.rules.ViaKind.classify(padstack);
       String kindLabel =
           switch (kind) {
-            case THROUGH_HOLE -> "Through";
-            case BLIND -> "Blind";
-            case BURIED -> "Buried";
-            case MICROVIA -> "Microvia";
+            case THROUGH_HOLE -> tm.getText("via_type_through_hole");
+            case BLIND -> tm.getText("via_type_blind");
+            case BURIED -> tm.getText("via_type_buried");
+            case MICROVIA -> tm.getText("via_type_microvia");
           };
       return "L" + padstack.fromLayer() + "-L" + padstack.toLayer() + " (" + kindLabel + ")";
     }

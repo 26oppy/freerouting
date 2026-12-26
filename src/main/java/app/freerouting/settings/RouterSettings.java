@@ -1544,14 +1544,18 @@ public class RouterSettings implements Serializable, Cloneable {
             null,
             this.scoring != null ? this.scoring.microviaCosts : null);
       }
-      pcs.firePropertyChange(
-          "autorouter.buriedViasAllowed",
-          null,
-          this.autorouter != null ? this.autorouter.buriedViasAllowed : null);
-      pcs.firePropertyChange(
-          "scoring.buriedViaCosts",
-          null,
-          this.scoring != null ? this.scoring.buriedViaCosts : null);
+      if (settings.autorouter != null && settings.autorouter.buriedViasAllowed != null) {
+        pcs.firePropertyChange(
+            "autorouter.buriedViasAllowed",
+            null,
+            this.autorouter != null ? this.autorouter.buriedViasAllowed : null);
+      }
+      if (settings.scoring != null && settings.scoring.buriedViaCosts != null) {
+        pcs.firePropertyChange(
+            "scoring.buriedViaCosts",
+            null,
+            this.scoring != null ? this.scoring.buriedViaCosts : null);
+      }
     }
 
     return changedCount;
@@ -1711,6 +1715,25 @@ public class RouterSettings implements Serializable, Cloneable {
               + "ignoring auto_generate_microvias";
       FRLogger.warn(warning);
       this.validationWarnings.add(warning);
+    }
+
+    if (this.autorouter != null && Boolean.TRUE.equals(this.autorouter.autoGenerateMicrovias)) {
+      double padDiameterUm = this.getMicroviaDiameterUm();
+      double drillDiameterUm = this.getMicroviaDrillUm();
+      if (!Double.isFinite(padDiameterUm)
+          || !Double.isFinite(drillDiameterUm)
+          || padDiameterUm <= 0.0
+          || drillDiameterUm <= 0.0
+          || drillDiameterUm >= padDiameterUm) {
+        String warning =
+            "Invalid microvia synthesis dimensions: microvia_diameter_um="
+                + padDiameterUm
+                + ", microvia_drill_um="
+                + drillDiameterUm
+                + " (both must be > 0 and drill < diameter); ignoring auto_generate_microvias";
+        FRLogger.warn(warning);
+        this.validationWarnings.add(warning);
+      }
     }
 
     if (board != null

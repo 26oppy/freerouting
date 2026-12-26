@@ -682,6 +682,19 @@ public final class BoardSettingsApplier {
 
     double padDiameterUm = routingJob.routerSettings.getMicroviaDiameterUm();
     double drillDiameterUm = routingJob.routerSettings.getMicroviaDrillUm();
+    if (!Double.isFinite(padDiameterUm)
+        || !Double.isFinite(drillDiameterUm)
+        || padDiameterUm <= 0.0
+        || drillDiameterUm <= 0.0
+        || drillDiameterUm >= padDiameterUm) {
+      FRLogger.warn(
+          "Skipping microvia synthesis due to invalid dimensions: microvia_diameter_um="
+              + padDiameterUm
+              + ", microvia_drill_um="
+              + drillDiameterUm
+              + " (both must be > 0 and drill < diameter).");
+      return;
+    }
     int padRadius =
         Math.max(
             1,

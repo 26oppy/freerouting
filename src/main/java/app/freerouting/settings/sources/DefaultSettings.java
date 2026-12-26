@@ -179,7 +179,10 @@ public class DefaultSettings implements SettingsSource {
    */
   public static final float DEFAULT_OPTIMIZER_IMPROVEMENT_THRESHOLD = 2.5F;
 
-  /** Default consecutive passes without score improvement before the autorouter stops. */
+  /**
+   * Default consecutive passes without score improvement before the autorouter stops. {@code 0} or
+   * negative disables stagnation detection and allows routing to proceed up to {@code max_passes}.
+   */
   public static final int DEFAULT_STAGNATION_PASS_LIMIT = 10;
 
   /** Default policy for placing rule-defined blind vias on 3+ layer boards. */

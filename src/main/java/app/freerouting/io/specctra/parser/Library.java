@@ -422,6 +422,8 @@ public class Library extends ScopeKeyword {
     if (hasOvals) {
       padstack.setOvals(ovals);
     }
+    // Keep compatibility with legacy Specctra DSNs that denote adjacent-layer laser microvias
+    // by padstack name prefix rather than an explicit "(type microvia)" token.
     String lowerName = padstackName.toLowerCase(java.util.Locale.ROOT);
     if ((isMicrovia || lowerName.startsWith("uvia") || lowerName.startsWith("microvia"))
         && padstack.toLayer() - padstack.fromLayer() == 1) {

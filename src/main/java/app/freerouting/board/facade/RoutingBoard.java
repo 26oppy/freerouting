@@ -1976,10 +1976,16 @@ public class RoutingBoard extends BasicBoard implements Serializable {
   }
 
   public BoardStatistics getStatistics(app.freerouting.settings.RouterSettings settings) {
+    return getStatistics(settings, true);
+  }
+
+  public BoardStatistics getStatistics(
+      app.freerouting.settings.RouterSettings settings, boolean includeClearanceViolations) {
     boolean blindAllowed = settings == null || settings.getBlindViasAllowed();
     boolean buriedAllowed = settings == null || settings.getBuriedViasAllowed();
     boolean microviaAllowed = settings == null || settings.getMicroviasAllowed();
-    return new BoardStatistics(this, blindAllowed, buriedAllowed, microviaAllowed);
+    return new BoardStatistics(
+        this, null, includeClearanceViolations, true, blindAllowed, buriedAllowed, microviaAllowed);
   }
 
   /**

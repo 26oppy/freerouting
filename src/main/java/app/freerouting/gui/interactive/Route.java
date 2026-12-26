@@ -346,7 +346,9 @@ public class Route {
                 this.blindViasAllowed,
                 this.buriedViasAllowed,
                 this.microviasAllowed,
-                false,
+                this.board != null
+                    && this.board.rules != null
+                    && this.board.rules.isStackedMicroviasAllowed(),
                 layerCount),
             null,
             null,
