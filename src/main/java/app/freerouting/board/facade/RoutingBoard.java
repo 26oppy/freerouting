@@ -901,7 +901,7 @@ public class RoutingBoard extends BasicBoard implements Serializable {
     return this.autorouteEngine;
   }
 
-  /** Clears the auto-route database in case it was retained. */
+  /** Clears and releases the active auto-route database, if any. */
   public void finishAutoroute() {
     if (this.autorouteEngine != null) {
       this.autorouteEngine.clear();
@@ -1828,26 +1828,6 @@ public class RoutingBoard extends BasicBoard implements Serializable {
 
   public ShoveCheckCache getShoveChecks() {
     return ShoveCheckCache.forThread();
-  }
-
-  /**
-   * Returns, if the auto-route database is maintained outside the auto-route algorithm while
-   * changing items on rhe board.
-   */
-  boolean isMaintainingAutorouteDatabase() {
-    return this.autorouteEngine != null;
-  }
-
-  /**
-   * Sets, if the auto-route database has to be maintained outside the auto-route algorithm while
-   * changing items on rhe board.
-   */
-  void setMaintainingAutorouteDatabase(boolean value) {
-    if (value) {
-
-    } else {
-      this.autorouteEngine = null;
-    }
   }
 
   @Override
