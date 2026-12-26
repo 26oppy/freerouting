@@ -13,7 +13,6 @@ import app.freerouting.autoroute.expansion.ExpansionRoom;
 import app.freerouting.autoroute.expansion.IncompleteFreeSpaceExpansionRoom;
 import app.freerouting.autoroute.expansion.ObstacleExpansionRoom;
 import app.freerouting.autoroute.expansion.SortedRoomNeighbours;
-import app.freerouting.autoroute.expansion.TargetItemExpansionDoor;
 import app.freerouting.autoroute.path.FoundConnectionInserter;
 import app.freerouting.autoroute.path.FoundConnectionLocator;
 import app.freerouting.board.facade.RoutingBoard;
@@ -24,8 +23,6 @@ import app.freerouting.datastructures.SearchLimit;
 import app.freerouting.datastructures.Stoppable;
 import app.freerouting.datastructures.TimeLimit;
 import app.freerouting.geometry.planar.IntBox;
-import app.freerouting.geometry.planar.Line;
-import app.freerouting.geometry.planar.Simplex;
 import app.freerouting.geometry.planar.TileShape;
 import app.freerouting.logger.FRLogger;
 import java.util.ArrayList;
@@ -49,12 +46,6 @@ public class AutorouteEngine {
    * autoroute algorithm.
    */
   public final ShapeSearchTree autorouteSearchTree;
-
-  /**
-   * If maintainDatabase, the autorouter database is maintained after a connection is completed for
-   * performance reasons.
-   */
-  public final boolean maintainDatabase;
 
   /** The 2-dimensional array of rectangular pages of ExpansionDrills. */
   final DrillPageArray drillPageArray;
@@ -80,14 +71,9 @@ public class AutorouteEngine {
   /** The count of expansion rooms created so far. */
   private int expansionRoomInstanceCount;
 
-  /**
-   * Creates a new instance of BoardAutorouteEngine. If maintainDatabase, the autorouter database.
-   * is maintained after a connection is completed for performance reasons.
-   */
-  public AutorouteEngine(
-      RoutingBoard board, int traceClearanceClassIndex, boolean maintainDatabase) {
+  /** Creates a new instance of AutorouteEngine. */
+  public AutorouteEngine(RoutingBoard board, int traceClearanceClassIndex) {
     this.board = board;
-    this.maintainDatabase = maintainDatabase;
     this.netNumber = -1;
     this.autorouteSearchTree = board.searchTreeManager.getAutorouteTree(traceClearanceClassIndex);
     int maxDrillPageWidth = (int) (5 * board.rules.getDefaultViaDiameter());
@@ -107,29 +93,6 @@ public class AutorouteEngine {
 
   /** Initializes a connection search for the specified net number. */
   public void initConnection(int netNumber, Stoppable stoppableThread, SearchLimit searchLimit) {
-    if (this.maintainDatabase) {
-      if (netNumber != this.netNumber) {
-        if (this.completeExpansionRooms != null) {
-          // invalidate the net dependent complete free space expansion rooms.
-          Collection<CompleteFreeSpaceExpansionRoom> roomsToRemove = new ArrayList<>();
-          for (CompleteFreeSpaceExpansionRoom currentRoom : completeExpansionRooms) {
-            if (currentRoom.isNetDependent()) {
-              roomsToRemove.add(currentRoom);
-            }
-          }
-          for (CompleteFreeSpaceExpansionRoom currentRoom : roomsToRemove) {
-            this.removeCompleteExpansionRoom(currentRoom);
-          }
-        }
-        // invalidate the neighbour rooms of the items of netNumber
-        Collection<Item> itemList = this.board.getItems();
-        for (Item currentItem : itemList) {
-          if (currentItem.containsNet(netNumber)) {
-            this.board.additionalUpdateAfterChange(currentItem);
-          }
-        }
-      }
-    }
     this.netNumber = netNumber;
     this.stoppableThread = stoppableThread;
     this.searchLimit = searchLimit;
@@ -235,11 +198,7 @@ public class AutorouteEngine {
     // Always clean up expansion rooms from the search tree, regardless of search outcome.
     // This mirrors v1.9's behavior: clear() is called before any early returns so that
     // stale CompleteFreeSpaceExpansionRoom objects don't pollute subsequent routing attempts.
-    if (!this.maintainDatabase) {
-      this.clear();
-    } else {
-      this.resetAllDoors();
-    }
+    this.clear();
 
     if (searchResult == null) {
       FailureReason reason = (mazeSearchAlgo != null) ? mazeSearchAlgo.getFailureReason() : null;
@@ -450,47 +409,6 @@ public class AutorouteEngine {
   }
 
   /**
-   * Removes a complete expansion room from the database and creates new incomplete expansion rooms
-   * for the neighbours.
-   */
-  public void removeCompleteExpansionRoom(CompleteFreeSpaceExpansionRoom room) {
-    // create new incomplete expansion rooms for all neighbours
-    TileShape roomShape = room.getShape();
-    int roomLayer = room.getLayer();
-    Collection<ExpansionDoor> roomDoors = room.getDoors();
-    for (ExpansionDoor currentDoor : roomDoors) {
-      ExpansionRoom currentNeighbour = currentDoor.otherRoom(room);
-      if (currentNeighbour == null) {
-        continue;
-      }
-      currentNeighbour.removeDoor(currentDoor);
-      TileShape neighbourShape = currentNeighbour.getShape();
-      TileShape intersection = roomShape.intersection(neighbourShape);
-      if (intersection.dimension() == 1) {
-        // add a new incomplete room to currentNeighbour.
-        int[] touchingSides = roomShape.touchingSides(neighbourShape);
-        Line[] lines = new Line[1];
-        lines[0] = neighbourShape.borderLine(touchingSides[1]).opposite();
-        Simplex newIncompleteRoomShape = Simplex.getInstance(lines);
-        IncompleteFreeSpaceExpansionRoom newIncompleteRoom =
-            addIncompleteExpansionRoom(newIncompleteRoomShape, roomLayer, intersection);
-        ExpansionDoor newDoor = new ExpansionDoor(currentNeighbour, newIncompleteRoom, 1);
-        currentNeighbour.addDoor(newDoor);
-        newIncompleteRoom.addDoor(newDoor);
-      }
-    }
-    this.removeAllDoors(room);
-    room.removeFromTree(this.autorouteSearchTree);
-    if (completeExpansionRooms != null) {
-      completeExpansionRooms.remove(room);
-    } else {
-      FRLogger.warn(
-          "AutorouteEngine.remove_complete_expansion_room: this.completeExpansionRooms is null");
-    }
-    this.drillPageArray.invalidate(roomShape);
-  }
-
-  /**
    * Completes the shape of room. Returns the resulting rooms after completing the shape. room will
    * no longer exist after this function.
    */
@@ -680,14 +598,6 @@ public class AutorouteEngine {
     }
   }
 
-  /**
-   * Invalidates all drill pages intersecting with shape so they must be recalculated at the next
-   * call of getDrills().
-   */
-  public void invalidateDrillPages(TileShape shape) {
-    this.drillPageArray.invalidate(shape);
-  }
-
   /** Removes all doors from room. */
   public void removeAllDoors(ExpansionRoom room) {
     for (ExpansionDoor currentDoor : room.getDoors()) {
@@ -703,25 +613,6 @@ public class AutorouteEngine {
     room.clearDoors();
   }
 
-  /**
-   * Returns all complete free space expansion rooms with a target door to an item in the set items.
-   */
-  Set<CompleteFreeSpaceExpansionRoom> getRoomsWithTargetItems(Set<Item> items) {
-    Set<CompleteFreeSpaceExpansionRoom> result = new TreeSet<>();
-    if (this.completeExpansionRooms != null) {
-      for (CompleteFreeSpaceExpansionRoom currentRoom : this.completeExpansionRooms) {
-        Collection<TargetItemExpansionDoor> targetDoorList = currentRoom.getTargetDoors();
-        for (TargetItemExpansionDoor currentTargetDoor : targetDoorList) {
-          Item currentTargetItem = currentTargetDoor.item;
-          if (items.contains(currentTargetItem)) {
-            result.add(currentRoom);
-          }
-        }
-      }
-    }
-    return result;
-  }
-
   /** Checks if the internal datastructure is valid. */
   public boolean validate() {
     if (completeExpansionRooms == null) {
@@ -734,27 +625,6 @@ public class AutorouteEngine {
       }
     }
     return result;
-  }
-
-  /**
-   * Resets all doors for autorouting the next connection in case the autorouting database is
-   * retained.
-   */
-  private void resetAllDoors() {
-    if (this.completeExpansionRooms != null) {
-      for (ExpansionRoom currentRoom : this.completeExpansionRooms) {
-        currentRoom.resetDoors();
-      }
-    }
-    Collection<Item> itemList = this.board.getItems();
-    for (Item currentItem : itemList) {
-      ItemAutorouteInfo currentAutorouteInfo = currentItem.getAutorouteInfoPur();
-      if (currentAutorouteInfo != null) {
-        currentAutorouteInfo.resetDoors();
-        currentAutorouteInfo.setPrecalculatedConnection(null);
-      }
-    }
-    this.drillPageArray.reset();
   }
 
   /** Returns the next expansion room identifier. */

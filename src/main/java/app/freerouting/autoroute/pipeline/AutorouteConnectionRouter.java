@@ -263,15 +263,9 @@ final class AutorouteConnectionRouter {
         }
       }
 
-      // The obstacles below hold for this search only: rooms and drill pages built with them must
-      // not be retained for the next connection of the net.
       AutorouteEngine autorouteEngine =
           router.board.initAutoroute(
-              routeNetNo,
-              autorouteControl.traceClearanceClassIndex,
-              router.thread,
-              searchLimit,
-              router.isRetainAutorouteDatabase() && !escaping);
+              routeNetNo, autorouteControl.traceClearanceClassIndex, router.thread, searchLimit);
       int maxItemIdBeforeRoute = router.board.communication.idGenerator.maxGeneratedId();
       // Strict DRC needs this snapshot to undo a rejected route together with the ripups it made,
       // so it is applied only when enabled explicitly: snapshotting every connection of every late
@@ -431,11 +425,7 @@ final class AutorouteConnectionRouter {
 
     AutorouteEngine neckEngine =
         router.board.initAutoroute(
-            routeNetNo,
-            neckControl.traceClearanceClassIndex,
-            router.thread,
-            searchLimit,
-            router.isRetainAutorouteDatabase());
+            routeNetNo, neckControl.traceClearanceClassIndex, router.thread, searchLimit);
     long neckMazeSearchStart = BatchAutorouter.isBenchmarkProfileEnabled() ? System.nanoTime() : 0;
     AutorouteAttemptResult neckResult =
         neckEngine.autorouteConnection(
