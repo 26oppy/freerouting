@@ -59,8 +59,7 @@ class MazeSearchWorkLimitTest {
       }
       AutorouteControl ctrl = new AutorouteControl(board, netNo, settings);
       AutorouteEngine engine =
-          board.initAutoroute(
-              netNo, ctrl.traceClearanceClassIndex, (StoppableThread) null, limit, false);
+          board.initAutoroute(netNo, ctrl.traceClearanceClassIndex, (StoppableThread) null, limit);
       MazeSearchEngine candidate =
           MazeSearchEngine.create(
               first.getConnectedSet(netNo), second.getConnectedSet(netNo), engine, ctrl);

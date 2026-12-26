@@ -66,13 +66,10 @@ public final class BatchAutorouter extends NamedAlgorithm {
   static final float STAGNATION_SCORE_THRESHOLD = 0.5F;
   private static final boolean BENCHMARK_PROFILE_ENABLED =
       Boolean.getBoolean("freerouting.benchmark.profile");
-  private static final boolean BENCHMARK_RETAIN_AUTOROUTE_DATABASE =
-      Boolean.getBoolean("freerouting.benchmark.retain_autoroute_database");
 
   final boolean removeUnconnectedVias;
   final boolean preferredDirections;
   final AutorouteControl.ExpansionCostFactor[] traceCosts;
-  final boolean retainAutorouteDatabase;
   final int startRipupCosts;
   final int tracePullTightAccuracy;
   // Reusable collections to reduce memory churn (thread-safe as each thread has
@@ -286,7 +283,6 @@ public final class BatchAutorouter extends NamedAlgorithm {
 
     this.startRipupCosts = startRipupCosts;
     this.tracePullTightAccuracy = pullTightAccuracy;
-    this.retainAutorouteDatabase = BENCHMARK_RETAIN_AUTOROUTE_DATABASE;
     this.neckingUnlocked = settings.getNeckStagnationPasses() == 0;
     this.startNecked =
         settings.autorouter == null
@@ -330,10 +326,6 @@ public final class BatchAutorouter extends NamedAlgorithm {
 
   AutorouteControl.ExpansionCostFactor[] getTraceCosts() {
     return this.traceCosts;
-  }
-
-  boolean isRetainAutorouteDatabase() {
-    return this.retainAutorouteDatabase;
   }
 
   int getStartRipupCosts() {
@@ -392,8 +384,6 @@ public final class BatchAutorouter extends NamedAlgorithm {
             + AutorouteRuntimeMetrics.nanosToMillis(this.profileTailRemovalNanos)
             + ", statistics_ms="
             + AutorouteRuntimeMetrics.nanosToMillis(this.profileIntermediateStatisticsNanos)
-            + ", retain_database="
-            + this.retainAutorouteDatabase
             + ", board_statistics_ms="
             + AutorouteRuntimeMetrics.nanosToMillis(this.profileBoardStatisticsNanos)
             + ", incomplete_drc_ms="

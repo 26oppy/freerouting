@@ -1375,12 +1375,6 @@ public class MazeSearchEngine {
     // complete the start rooms
     Collection<CompleteFreeSpaceExpansionRoom> completedStartRooms = new LinkedList<>();
 
-    if (this.autorouteEngine.maintainDatabase) {
-      // add the completed start rooms carried over from the last autoroute to the
-      // start rooms.
-      completedStartRooms.addAll(this.autorouteEngine.getRoomsWithTargetItems(startItems));
-    }
-
     for (IncompleteFreeSpaceExpansionRoom currentRoom : startRooms) {
       if (this.autorouteEngine.isStopRequested()) {
         this.failureReason =

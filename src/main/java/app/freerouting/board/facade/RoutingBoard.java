@@ -3,7 +3,6 @@ package app.freerouting.board.facade;
 import app.freerouting.autoroute.AutorouteAttemptResult;
 import app.freerouting.autoroute.AutorouteAttemptState;
 import app.freerouting.autoroute.FailureReason;
-import app.freerouting.autoroute.expansion.CompleteFreeSpaceExpansionRoom;
 import app.freerouting.autoroute.maze.AutorouteControl;
 import app.freerouting.autoroute.maze.AutorouteControl.ExpansionCostFactor;
 import app.freerouting.autoroute.maze.AutorouteEngine;
@@ -26,7 +25,6 @@ import app.freerouting.board.model.structure.ShapeEntrySide;
 import app.freerouting.board.optimize.ShoveCheckCache;
 import app.freerouting.board.optimize.TraceShover;
 import app.freerouting.board.optimize.TraceTightener;
-import app.freerouting.board.searchtree.SearchTreeObject;
 import app.freerouting.board.searchtree.ShapeSearchTree;
 import app.freerouting.board.state.ChangedArea;
 import app.freerouting.board.state.Communication;
@@ -105,32 +103,6 @@ public class RoutingBoard extends BasicBoard implements Serializable {
       Communication boardCommunication) {
     super(boundingBox, layerStructure, outlineShapes, outlineClClassNo, rules, boardCommunication);
     this.failureLog = new app.freerouting.autoroute.RoutingFailureLog();
-  }
-
-  /** Maintains the auto-router database after item is inserted, changed, or deleted. */
-  @Override
-  public void additionalUpdateAfterChange(Item item) {
-    if (item == null) {
-      return;
-    }
-    if (this.autorouteEngine == null || !this.autorouteEngine.maintainDatabase) {
-      return;
-    }
-    // Invalidate the free space expansion rooms touching a shape of item.
-    int shapeCount = item.treeShapeCount(this.autorouteEngine.autorouteSearchTree);
-    for (int i = 0; i < shapeCount; i++) {
-      TileShape currentShape = item.getTreeShape(this.autorouteEngine.autorouteSearchTree, i);
-      this.autorouteEngine.invalidateDrillPages(currentShape);
-      int currentLayer = item.shapeLayer(i);
-      Collection<SearchTreeObject> overlaps =
-          this.autorouteEngine.autorouteSearchTree.overlappingObjects(currentShape, currentLayer);
-      for (SearchTreeObject currentObject : overlaps) {
-        if (currentObject instanceof CompleteFreeSpaceExpansionRoom room) {
-          this.autorouteEngine.removeCompleteExpansionRoom(room);
-        }
-      }
-    }
-    item.clearAutorouteInfo();
   }
 
   /**
@@ -910,39 +882,21 @@ public class RoutingBoard extends BasicBoard implements Serializable {
   /**
    * Initialises the auto-route database for routing a connection with a time limit. Kept so that
    * callers compiled against this signature still link; same as {@link #initAutoroute(int, int,
-   * Stoppable, SearchLimit, boolean)}.
+   * Stoppable, SearchLimit)}.
    */
   public AutorouteEngine initAutoroute(
-      int netNumber,
-      int traceClearanceClassIndex,
-      Stoppable stoppableThread,
-      TimeLimit timeLimit,
-      boolean retainAutorouteDatabase) {
+      int netNumber, int traceClearanceClassIndex, Stoppable stoppableThread, TimeLimit timeLimit) {
     return initAutoroute(
-        netNumber,
-        traceClearanceClassIndex,
-        stoppableThread,
-        (SearchLimit) timeLimit,
-        retainAutorouteDatabase);
+        netNumber, traceClearanceClassIndex, stoppableThread, (SearchLimit) timeLimit);
   }
 
-  /**
-   * Initialises the auto-route database for routing a connection. If retainAutorouteDatabase, the
-   * auto-route database is retained and maintained after the algorithm for performance reasons.
-   */
+  /** Initialises the auto-route database for routing a connection. */
   public AutorouteEngine initAutoroute(
       int netNumber,
       int traceClearanceClassIndex,
       Stoppable stoppableThread,
-      SearchLimit searchLimit,
-      boolean retainAutorouteDatabase) {
-    if (this.autorouteEngine == null
-        || !retainAutorouteDatabase
-        || this.autorouteEngine.autorouteSearchTree.compensatedClearanceClassNo
-            != traceClearanceClassIndex) {
-      this.autorouteEngine =
-          new AutorouteEngine(this, traceClearanceClassIndex, retainAutorouteDatabase);
-    }
+      SearchLimit searchLimit) {
+    this.autorouteEngine = new AutorouteEngine(this, traceClearanceClassIndex);
     this.autorouteEngine.initConnection(netNumber, stoppableThread, searchLimit);
     return this.autorouteEngine;
   }
@@ -1009,8 +963,7 @@ public class RoutingBoard extends BasicBoard implements Serializable {
             item.getNetNumber(0),
             ctrlSettings.traceClearanceClassIndex,
             stoppableThread,
-            timeLimit,
-            false);
+            timeLimit);
     AutorouteAttemptResult result =
         currentAutorouteEngine.autorouteConnection(
             routeStartSet,
@@ -1140,8 +1093,7 @@ public class RoutingBoard extends BasicBoard implements Serializable {
     }
     SortedSet<Item> rippedItemList = new TreeSet<>();
     AutorouteEngine currentAutorouteEngine =
-        initAutoroute(
-            pinNetNo, ctrlSettings.traceClearanceClassIndex, stoppableThread, timeLimit, false);
+        initAutoroute(pinNetNo, ctrlSettings.traceClearanceClassIndex, stoppableThread, timeLimit);
 
     AutorouteAttemptResult result = null;
     // plane_as_priority: the pin first drops into its plane through a via of its own; the fanout
@@ -1182,7 +1134,7 @@ public class RoutingBoard extends BasicBoard implements Serializable {
         // rooms and drill pages of the search above saw the obstacles
         currentAutorouteEngine =
             initAutoroute(
-                pinNetNo, ctrlSettings.traceClearanceClassIndex, stoppableThread, timeLimit, false);
+                pinNetNo, ctrlSettings.traceClearanceClassIndex, stoppableThread, timeLimit);
       }
     }
     if (sortedUnconnectedList.size() <= 4) {
